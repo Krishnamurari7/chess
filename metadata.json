@@ -1,0 +1,6 @@
+{
+  "name": "ChessArena365",
+  "description": "Complete mobile chess gaming app with full chess rules, local computer opponent, offline two-player mode, real-time online multiplayer via Firebase, 30+ chess puzzles, interactive English and Hindi lessons, timers, leaderboards, and achievements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

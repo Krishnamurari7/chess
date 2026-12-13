@@ -1,0 +1,177 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile, ratings, statistics, and PII (owner-only).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "username": { "type": "string", "description": "Unique handle (3-30 chars)." },
+        "displayName": { "type": "string", "description": "Display name (1-50 chars)." },
+        "email": { "type": "string", "description": "Private user email address (owner-only)." },
+        "country": { "type": "string", "description": "Optional country code or name." },
+        "avatarUrl": { "type": "string", "description": "Optional profile photo URL." },
+        "bulletRating": { "type": "integer", "description": "Bullet Elo rating (starting 1200)." },
+        "blitzRating": { "type": "integer", "description": "Blitz Elo rating (starting 1200)." },
+        "rapidRating": { "type": "integer", "description": "Rapid Elo rating (starting 1200)." },
+        "totalMatches": { "type": "integer", "description": "Total completed games." },
+        "wins": { "type": "integer", "description": "Total wins." },
+        "losses": { "type": "integer", "description": "Total losses." },
+        "draws": { "type": "integer", "description": "Total draws." },
+        "currentStreak": { "type": "integer", "description": "Current winning streak." },
+        "bestStreak": { "type": "integer", "description": "Best winning streak." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of account creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last profile update." }
+      },
+      "required": ["userId", "username", "displayName", "bulletRating", "blitzRating", "rapidRating", "totalMatches", "wins", "losses", "draws", "currentStreak", "bestStreak", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly visible player profile and leaderboard stats without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "publicProfile": { "type": "boolean", "description": "Must be true for leaderboard visibility." },
+        "username": { "type": "string", "description": "Public handle (3-30 chars)." },
+        "displayName": { "type": "string", "description": "Public display name (1-50 chars)." },
+        "country": { "type": "string", "description": "Optional country." },
+        "avatarUrl": { "type": "string", "description": "Optional avatar URL." },
+        "bulletRating": { "type": "integer", "description": "Bullet Elo rating." },
+        "blitzRating": { "type": "integer", "description": "Blitz Elo rating." },
+        "rapidRating": { "type": "integer", "description": "Rapid Elo rating." },
+        "wins": { "type": "integer", "description": "Total rated wins." },
+        "losses": { "type": "integer", "description": "Total rated losses." },
+        "draws": { "type": "integer", "description": "Total rated draws." },
+        "totalMatches": { "type": "integer", "description": "Total rated matches." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "publicProfile", "username", "displayName", "bulletRating", "blitzRating", "rapidRating", "wins", "losses", "draws", "totalMatches", "createdAt", "updatedAt"]
+    },
+    "OnlineGame": {
+      "title": "OnlineGame",
+      "description": "Real-time multiplayer chess match or private room.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "6-character alphanumeric room join code." },
+        "openQueue": { "type": "boolean", "description": "True if discoverable in quick matchmaking." },
+        "rated": { "type": "boolean", "description": "True for rated matchmaking; false for private rooms." },
+        "status": { "type": "string", "enum": ["WAITING", "ACTIVE", "COMPLETED", "ABANDONED"] },
+        "whitePlayerId": { "type": "string", "description": "UID of White player." },
+        "whiteName": { "type": "string", "description": "Display name of White player." },
+        "whiteRating": { "type": "integer", "description": "Rating of White player." },
+        "blackPlayerId": { "type": "string", "description": "UID of Black player or empty while waiting." },
+        "blackName": { "type": "string", "description": "Display name of Black player or empty." },
+        "blackRating": { "type": "integer", "description": "Rating of Black player." },
+        "participantUids": { "type": "array", "description": "List of participant UIDs (max 2)." },
+        "fen": { "type": "string", "description": "Current FEN board position." },
+        "pgn": { "type": "string", "description": "Current PGN move list." },
+        "turn": { "type": "string", "enum": ["WHITE", "BLACK"] },
+        "timeControlKey": { "type": "string", "description": "Time control identifier (e.g. BLITZ_5_0)." },
+        "initialTimeMs": { "type": "integer", "description": "Initial clock milliseconds." },
+        "incrementMs": { "type": "integer", "description": "Per-move increment milliseconds." },
+        "whiteTimeMs": { "type": "integer", "description": "Remaining White clock milliseconds." },
+        "blackTimeMs": { "type": "integer", "description": "Remaining Black clock milliseconds." },
+        "moveCount": { "type": "integer", "description": "Total half-moves played." },
+        "lastMoveUci": { "type": "string", "description": "Last move in UCI notation." },
+        "winner": { "type": "string", "enum": ["", "WHITE", "BLACK", "DRAW"] },
+        "termination": { "type": "string", "description": "Reason game ended." },
+        "drawOfferBy": { "type": "string", "description": "UID offering draw or empty." },
+        "version": { "type": "integer", "description": "Optimistic concurrency move version." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["roomCode", "openQueue", "rated", "status", "whitePlayerId", "whiteName", "whiteRating", "blackPlayerId", "blackName", "blackRating", "participantUids", "fen", "pgn", "turn", "timeControlKey", "initialTimeMs", "incrementMs", "whiteTimeMs", "blackTimeMs", "moveCount", "lastMoveUci", "winner", "termination", "drawOfferBy", "version", "createdAt", "updatedAt"]
+    },
+    "OnlineMove": {
+      "title": "OnlineMove",
+      "description": "Individual move record under an online game.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "description": "Parent game document ID." },
+        "playerId": { "type": "string", "description": "UID of player who made the move." },
+        "participantUids": { "type": "array", "description": "Denormalized participant UIDs (max 2)." },
+        "moveNumber": { "type": "integer", "description": "1-based ply number." },
+        "uci": { "type": "string", "description": "Move in UCI notation." },
+        "san": { "type": "string", "description": "Move in SAN notation." },
+        "fenAfter": { "type": "string", "description": "FEN after move." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["gameId", "playerId", "participantUids", "moveNumber", "uci", "san", "fenAfter", "createdAt"]
+    },
+    "CloudGameRecord": {
+      "title": "CloudGameRecord",
+      "description": "Synced completed game history record under a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "opponentName": { "type": "string", "description": "Opponent display name." },
+        "result": { "type": "string", "enum": ["WIN", "LOSS", "DRAW"] },
+        "playerColor": { "type": "string", "enum": ["WHITE", "BLACK"] },
+        "mode": { "type": "string", "enum": ["ONLINE", "COMPUTER", "OFFLINE_2P"] },
+        "timeControl": { "type": "string", "description": "Time control label." },
+        "difficulty": { "type": "string", "description": "Difficulty or rated label." },
+        "durationSec": { "type": "integer", "description": "Duration in seconds." },
+        "moveCount": { "type": "integer", "description": "Total moves played." },
+        "pgn": { "type": "string", "description": "Full game PGN." },
+        "finalFen": { "type": "string", "description": "Final board FEN." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "opponentName", "result", "playerColor", "mode", "timeControl", "difficulty", "durationSec", "moveCount", "pgn", "finalFen", "createdAt"]
+    },
+    "PuzzleProgress": {
+      "title": "PuzzleProgress",
+      "description": "User puzzle completion progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "puzzleId": { "type": "string", "description": "Puzzle identifier." },
+        "solved": { "type": "boolean", "description": "Whether solved." },
+        "attempts": { "type": "integer", "description": "Number of attempts." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "puzzleId", "solved", "attempts", "updatedAt"]
+    },
+    "UserAchievement": {
+      "title": "UserAchievement",
+      "description": "User unlocked achievement.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID." },
+        "achievementId": { "type": "string", "description": "Achievement identifier." },
+        "unlockedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "achievementId", "unlockedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and stats (owner-only)."
+    },
+    "/users/{userId}/gameHistory/{gameId}": {
+      "schema": { "$ref": "#/entities/CloudGameRecord" },
+      "description": "Synced user game history records."
+    },
+    "/users/{userId}/puzzleProgress/{puzzleId}": {
+      "schema": { "$ref": "#/entities/PuzzleProgress" },
+      "description": "User puzzle completion records."
+    },
+    "/users/{userId}/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/UserAchievement" },
+      "description": "User unlocked achievement records."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public player profile for leaderboards and opponent cards without PII."
+    },
+    "/onlineGames/{gameId}": {
+      "schema": { "$ref": "#/entities/OnlineGame" },
+      "description": "Real-time multiplayer chess matches and private rooms."
+    },
+    "/onlineGames/{gameId}/moves/{moveId}": {
+      "schema": { "$ref": "#/entities/OnlineMove" },
+      "description": "Chronological move records for an online game."
+    }
+  }
+}

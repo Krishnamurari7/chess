@@ -1,0 +1,429 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'username', 'displayName',
+               'bulletRating', 'blitzRating', 'rapidRating',
+               'totalMatches', 'wins', 'losses', 'draws',
+               'currentStreak', 'bestStreak', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'username', 'displayName', 'email', 'country', 'avatarUrl',
+               'bulletRating', 'blitzRating', 'rapidRating',
+               'totalMatches', 'wins', 'losses', 'draws',
+               'currentStreak', 'bestStreak', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 30 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120)) &&
+             (!('country' in data) || data.country == null || (data.country is string && data.country.size() <= 50)) &&
+             (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             data.bulletRating is int && data.bulletRating >= 100 && data.bulletRating <= 4000 &&
+             data.blitzRating is int && data.blitzRating >= 100 && data.blitzRating <= 4000 &&
+             data.rapidRating is int && data.rapidRating >= 100 && data.rapidRating <= 4000 &&
+             data.totalMatches is int && data.totalMatches >= 0 && data.totalMatches <= 1000000 &&
+             data.wins is int && data.wins >= 0 && data.wins <= 1000000 &&
+             data.losses is int && data.losses >= 0 && data.losses <= 1000000 &&
+             data.draws is int && data.draws >= 0 && data.draws <= 1000000 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 100000 &&
+             data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'publicProfile', 'username', 'displayName',
+               'bulletRating', 'blitzRating', 'rapidRating',
+               'wins', 'losses', 'draws', 'totalMatches', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'publicProfile', 'username', 'displayName', 'country', 'avatarUrl',
+               'bulletRating', 'blitzRating', 'rapidRating',
+               'wins', 'losses', 'draws', 'totalMatches', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.publicProfile is bool && data.publicProfile == true &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 30 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             (!('country' in data) || data.country == null || (data.country is string && data.country.size() <= 50)) &&
+             (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 500)) &&
+             data.bulletRating is int && data.bulletRating >= 100 && data.bulletRating <= 4000 &&
+             data.blitzRating is int && data.blitzRating >= 100 && data.blitzRating <= 4000 &&
+             data.rapidRating is int && data.rapidRating >= 100 && data.rapidRating <= 4000 &&
+             data.wins is int && data.wins >= 0 && data.wins <= 1000000 &&
+             data.losses is int && data.losses >= 0 && data.losses <= 1000000 &&
+             data.draws is int && data.draws >= 0 && data.draws <= 1000000 &&
+             data.totalMatches is int && data.totalMatches >= 0 && data.totalMatches <= 1000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudGameRecord(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'opponentName', 'result', 'playerColor', 'mode',
+               'timeControl', 'difficulty', 'durationSec', 'moveCount',
+               'pgn', 'finalFen', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'opponentName', 'result', 'playerColor', 'mode',
+               'timeControl', 'difficulty', 'durationSec', 'moveCount',
+               'pgn', 'finalFen', 'createdAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 60 &&
+             data.result is string && data.result in ['WIN', 'LOSS', 'DRAW'] &&
+             data.playerColor is string && data.playerColor in ['WHITE', 'BLACK'] &&
+             data.mode is string && data.mode in ['ONLINE', 'COMPUTER', 'OFFLINE_2P'] &&
+             data.timeControl is string && data.timeControl.size() >= 1 && data.timeControl.size() <= 40 &&
+             data.difficulty is string && data.difficulty.size() <= 40 &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400 &&
+             data.moveCount is int && data.moveCount >= 0 && data.moveCount <= 1000 &&
+             data.pgn is string && data.pgn.size() <= 20000 &&
+             data.finalFen is string && data.finalFen.size() >= 10 && data.finalFen.size() <= 150 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPuzzleProgress(data, userId) {
+      return data.keys().hasAll(['userId', 'puzzleId', 'solved', 'attempts', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'puzzleId', 'solved', 'attempts', 'updatedAt']) &&
+             data.userId is string && data.userId == userId &&
+             data.puzzleId is string && data.puzzleId.size() >= 1 && data.puzzleId.size() <= 64 &&
+             data.solved is bool &&
+             data.attempts is int && data.attempts >= 1 && data.attempts <= 10000 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserAchievement(data, userId) {
+      return data.keys().hasAll(['userId', 'achievementId', 'unlockedAt']) &&
+             data.keys().hasOnly(['userId', 'achievementId', 'unlockedAt']) &&
+             data.userId is string && data.userId == userId &&
+             data.achievementId is string && data.achievementId.size() >= 1 && data.achievementId.size() <= 64 &&
+             isValidTimestamp(data.unlockedAt);
+    }
+
+    function isValidOnlineGame(data) {
+      return data.size() == 27 &&
+             data.keys().hasOnly([
+               'roomCode', 'openQueue', 'rated', 'status',
+               'whitePlayerId', 'whiteName', 'whiteRating',
+               'blackPlayerId', 'blackName', 'blackRating',
+               'participantUids', 'fen', 'pgn', 'turn',
+               'timeControlKey', 'initialTimeMs', 'incrementMs',
+               'whiteTimeMs', 'blackTimeMs', 'moveCount',
+               'lastMoveUci', 'winner', 'termination', 'drawOfferBy',
+               'version', 'createdAt', 'updatedAt'
+             ]) &&
+             data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.openQueue is bool &&
+             data.rated is bool &&
+             data.status in ['WAITING', 'ACTIVE', 'COMPLETED', 'ABANDONED'] &&
+             data.whitePlayerId is string && data.whitePlayerId.size() >= 1 && data.whitePlayerId.size() <= 128 &&
+             data.whiteName is string && data.whiteName.size() >= 1 && data.whiteName.size() <= 50 &&
+             data.whiteRating is int && data.whiteRating >= 100 && data.whiteRating <= 4000 &&
+             data.blackPlayerId is string && data.blackPlayerId.size() <= 128 &&
+             data.blackName is string && data.blackName.size() <= 50 &&
+             data.blackRating is int && data.blackRating >= 100 && data.blackRating <= 4000 &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+             data.participantUids[0] is string &&
+             data.fen is string && data.fen.size() >= 10 && data.fen.size() <= 150 &&
+             data.pgn is string && data.pgn.size() <= 20000 &&
+             data.turn in ['WHITE', 'BLACK'] &&
+             data.timeControlKey is string && data.timeControlKey.size() >= 1 && data.timeControlKey.size() <= 40 &&
+             data.initialTimeMs is int && data.initialTimeMs >= 0 && data.initialTimeMs <= 7200000 &&
+             data.incrementMs is int && data.incrementMs >= 0 && data.incrementMs <= 120000 &&
+             data.whiteTimeMs is int && data.whiteTimeMs >= 0 && data.whiteTimeMs <= 7200000 &&
+             data.blackTimeMs is int && data.blackTimeMs >= 0 && data.blackTimeMs <= 7200000 &&
+             data.moveCount is int && data.moveCount >= 0 && data.moveCount <= 1000 &&
+             data.lastMoveUci is string && data.lastMoveUci.size() <= 10 &&
+             data.winner in ['', 'WHITE', 'BLACK', 'DRAW'] &&
+             data.termination is string && data.termination.size() <= 60 &&
+             data.drawOfferBy is string && data.drawOfferBy.size() <= 128 &&
+             data.version is int && data.version >= 0 && data.version <= 10000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOnlineGameUpdate(inc, ex, aff) {
+      return ex.status in ['WAITING', 'ACTIVE'] &&
+             inc.whitePlayerId == ex.whitePlayerId &&
+             inc.roomCode == ex.roomCode &&
+             inc.openQueue == ex.openQueue &&
+             inc.rated == ex.rated &&
+             inc.timeControlKey == ex.timeControlKey &&
+             inc.initialTimeMs == ex.initialTimeMs &&
+             inc.incrementMs == ex.incrementMs &&
+             inc.createdAt == ex.createdAt &&
+             (
+               ex.status == 'WAITING'
+                 ? (
+                     // Action 1: Second player joins waiting room
+                     (
+                       ex.blackPlayerId == '' &&
+                       ex.whitePlayerId != request.auth.uid &&
+                       inc.status == 'ACTIVE' &&
+                       inc.blackPlayerId == request.auth.uid &&
+                       inc.participantUids.size() == 2 &&
+                       ex.whitePlayerId in inc.participantUids &&
+                       request.auth.uid in inc.participantUids &&
+                       aff.hasOnly(['blackPlayerId', 'blackName', 'blackRating', 'participantUids', 'status', 'updatedAt'])
+                     ) ||
+                     // Action 4: Host cancels a WAITING room
+                     (
+                       ex.whitePlayerId == request.auth.uid &&
+                       inc.status == 'ABANDONED' &&
+                       aff.hasOnly(['status', 'termination', 'updatedAt'])
+                     )
+                   )
+                 : (
+                     request.auth.uid in ex.participantUids &&
+                     (
+                       // Action 2: Active turn player submits a move
+                       (
+                         (
+                           (ex.turn == 'WHITE' && ex.whitePlayerId == request.auth.uid && inc.turn == 'BLACK') ||
+                           (ex.turn == 'BLACK' && ex.blackPlayerId == request.auth.uid && inc.turn == 'WHITE')
+                         ) &&
+                         inc.version == ex.version + 1 &&
+                         inc.moveCount == ex.moveCount + 1 &&
+                         inc.status in ['ACTIVE', 'COMPLETED'] &&
+                         aff.hasOnly([
+                           'fen', 'pgn', 'turn', 'whiteTimeMs', 'blackTimeMs',
+                           'moveCount', 'lastMoveUci', 'version',
+                           'status', 'winner', 'termination', 'drawOfferBy', 'updatedAt'
+                         ])
+                       ) ||
+                       // Action 3: Draw offer, accept/decline draw, resign, or timeout (hardened anti-cheat)
+                       (
+                         aff.hasOnly(['drawOfferBy', 'status', 'winner', 'termination', 'updatedAt']) &&
+                         (
+                           // 3a. Offer or decline draw while keeping game ACTIVE
+                           (
+                             inc.status == 'ACTIVE' &&
+                             inc.winner == '' &&
+                             inc.termination == '' &&
+                             inc.drawOfferBy in ['', request.auth.uid]
+                           ) ||
+                           // 3b. Accept an opponent's existing draw offer
+                           (
+                             inc.status == 'COMPLETED' &&
+                             inc.termination == 'DRAW_AGREEMENT' &&
+                             inc.winner == 'DRAW' &&
+                             inc.drawOfferBy == '' &&
+                             ex.drawOfferBy != '' &&
+                             ex.drawOfferBy != request.auth.uid
+                           ) ||
+                           // 3c. Resign (only grants victory to the opponent, never self)
+                           (
+                             inc.status == 'COMPLETED' &&
+                             inc.termination == 'RESIGNATION' &&
+                             inc.drawOfferBy == '' &&
+                             (
+                               (request.auth.uid == ex.whitePlayerId && inc.winner == 'BLACK') ||
+                               (request.auth.uid == ex.blackPlayerId && inc.winner == 'WHITE')
+                             )
+                           ) ||
+                           // 3d. Clock timeout
+                           (
+                             inc.status == 'COMPLETED' &&
+                             inc.termination == 'TIMEOUT' &&
+                             inc.drawOfferBy == '' &&
+                             inc.winner in ['WHITE', 'BLACK']
+                           )
+                         )
+                       )
+                     )
+                   )
+             );
+    }
+
+    function isValidOnlineMove(data, gameId) {
+      return data.keys().hasAll([
+               'gameId', 'playerId', 'participantUids',
+               'moveNumber', 'uci', 'san', 'fenAfter', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'gameId', 'playerId', 'participantUids',
+               'moveNumber', 'uci', 'san', 'fenAfter', 'createdAt'
+             ]) &&
+             data.gameId is string && data.gameId == gameId &&
+             data.playerId is string && data.playerId == request.auth.uid &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             request.auth.uid in data.participantUids &&
+             data.moveNumber is int && data.moveNumber >= 1 && data.moveNumber <= 1000 &&
+             data.uci is string && data.uci.size() >= 4 && data.uci.size() <= 5 &&
+             data.san is string && data.san.size() >= 2 && data.san.size() <= 12 &&
+             data.fenAfter is string && data.fenAfter.size() >= 10 && data.fenAfter.size() <= 150 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. PRIVATE USER PROFILE & SUBCOLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'username', 'displayName', 'country', 'avatarUrl',
+                         'bulletRating', 'blitzRating', 'rapidRating',
+                         'totalMatches', 'wins', 'losses', 'draws',
+                         'currentStreak', 'bestStreak', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /gameHistory/{gameId} {
+        allow get: if isOwner(userId) && isValidId(gameId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(gameId) &&
+                         isValidCloudGameRecord(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(gameId);
+      }
+
+      match /puzzleProgress/{puzzleId} {
+        allow get: if isOwner(userId) && isValidId(puzzleId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(puzzleId) &&
+                         isValidPuzzleProgress(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(puzzleId) &&
+                         isValidPuzzleProgress(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().puzzleId == existing().puzzleId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['solved', 'attempts', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(puzzleId);
+      }
+
+      match /achievements/{achievementId} {
+        allow get: if isOwner(userId) && isValidId(achievementId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(achievementId) &&
+                         isValidUserAchievement(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(achievementId);
+      }
+    }
+
+    // --- 2. PUBLIC PROFILES & LEADERBOARDS (ZERO PII) ---
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && existing().publicProfile == true;
+      allow list: if isSignedIn() && resource.data.publicProfile == true;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPublicProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().publicProfile == true &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'username', 'displayName', 'country', 'avatarUrl',
+                         'bulletRating', 'blitzRating', 'rapidRating',
+                         'wins', 'losses', 'draws', 'totalMatches', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- 3. ONLINE MULTIPLAYER GAMES & PRIVATE ROOMS ---
+    match /onlineGames/{gameId} {
+      allow get: if isSignedIn() &&
+                    isValidId(gameId) &&
+                    (request.auth.uid in existing().participantUids || existing().status == 'WAITING');
+
+      allow list: if isSignedIn() &&
+                     (request.auth.uid in resource.data.participantUids || resource.data.status == 'WAITING');
+
+      allow create: if isSignedIn() &&
+                       isValidId(gameId) &&
+                       isValidOnlineGame(request.resource.data) &&
+                       request.resource.data.status == 'WAITING' &&
+                       request.resource.data.whitePlayerId == request.auth.uid &&
+                       request.resource.data.blackPlayerId == '' &&
+                       request.resource.data.participantUids.size() == 1 &&
+                       request.resource.data.participantUids[0] == request.auth.uid &&
+                       request.resource.data.version == 0 &&
+                       request.resource.data.moveCount == 0 &&
+                       request.resource.data.winner == '';
+
+      // Action-based update with Terminal State Locking (optimized expression budget)
+      allow update: if isSignedIn() &&
+                       isValidId(gameId) &&
+                       isValidOnlineGameUpdate(
+                         request.resource.data,
+                         resource.data,
+                         request.resource.data.diff(resource.data).affectedKeys()
+                       ) &&
+                       isValidOnlineGame(request.resource.data);
+
+      allow delete: if false;
+
+      match /moves/{moveId} {
+        allow get: if isSignedIn() &&
+                      isValidId(gameId) &&
+                      isValidId(moveId) &&
+                      request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() &&
+                       request.auth.uid in resource.data.participantUids;
+        allow create: if isSignedIn() &&
+                         isValidId(gameId) &&
+                         isValidId(moveId) &&
+                         isValidOnlineMove(incoming(), gameId) &&
+                         exists(/databases/$(database)/documents/onlineGames/$(gameId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/onlineGames/$(gameId)).data.participantUids;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
